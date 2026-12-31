@@ -25,8 +25,12 @@ const branchInCI = (s: string) =>
       s
     : s;
 
-export const getBranchString = (clean: (s: string) => string): string =>
-  clean(branchInCI(gitBranch(process.cwd())));
+export const getBranchString = (clean: (s: string) => string): string => {
+  const branch = clean(branchInCI(gitBranch(process.cwd())));
+  // SemVer forbids empty prerelease identifiers and leading zeros in numeric ones.
+  if (!branch) return 'branch';
+  return /^0\d+$/.test(branch) ? `branch-${branch}` : branch;
+};
 
 const dirtyString = (gitInfo: GitInfo, clean: (s: string) => string) =>
   gitInfo.dirty ? `.SNAPSHOT.${clean(getHostnameString())}` : '';

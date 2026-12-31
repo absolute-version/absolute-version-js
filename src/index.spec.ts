@@ -1,6 +1,7 @@
 import { gitDescribeSync } from 'git-describe';
 import { gitBranch } from './gitBranch';
 import { hostname } from 'os';
+import { valid } from 'semver';
 
 import { versionFromGitTag } from '.';
 
@@ -9,6 +10,29 @@ jest.mock('os');
 jest.mock('./gitBranch');
 
 describe('version-from-git-tag', () => {
+  it.each([
+    ['___', 'branch'],
+    ['修复', 'branch'],
+    ['01/23', 'branch-0123'],
+    ['0', '0'],
+    ['123', '123'],
+    ['01-fix', '01-fix'],
+  ])('produces a valid prerelease identifier for %s', (name, expected) => {
+    for (const version of ['1.2.3', '2.0.0-rc.1']) {
+      (gitBranch as jest.Mock).mockReturnValueOnce(name);
+      (gitDescribeSync as jest.Mock).mockReturnValueOnce({
+        hash: 'g9234bfb',
+        distance: 1,
+        semver: { version },
+      });
+
+      const result = versionFromGitTag();
+      const separator = version.includes('-') ? '.' : '-';
+      expect(result).toEqual(`${version}${separator}${expected}+1.9234bfb`);
+      expect(valid(result)).not.toBeNull();
+    }
+  });
+
   describe('with no tag', () => {
     const hash = '9234bfb';
     const gitDescribe = {
